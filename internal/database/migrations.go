@@ -4975,6 +4975,14 @@ END $$;
 		ApplySQLite:   applySQLiteApprovalTriggerNullable,
 		Postgres:      `ALTER TABLE approval_requests ALTER COLUMN triggered_by_user_id DROP NOT NULL`,
 	},
+	{
+		Version:       "20261117_intake_graph_delta",
+		Name:          "Persist the Graph delta link per email intake",
+		CheckSQLite:   sqliteColumnCheck("email_intake_state", "graph_delta_link"),
+		CheckPostgres: pgColumnCheck("email_intake_state", "graph_delta_link"),
+		SQLite:        `ALTER TABLE email_intake_state ADD COLUMN graph_delta_link TEXT NOT NULL DEFAULT ''`,
+		Postgres:      `ALTER TABLE email_intake_state ADD COLUMN IF NOT EXISTS graph_delta_link TEXT NOT NULL DEFAULT ''`,
+	},
 }
 
 const userItemActivityRecencyIndexes = `
