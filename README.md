@@ -104,6 +104,17 @@ It ships as a single Go binary with the Svelte frontend built in, SQLite by defa
 - Jira importer, email and webhook notifications, SMTP/IMAP, LDAP, and OIDC single sign-on.
 - MCP server with OAuth, REST API v2, and a WASM plugin runtime with [web fragments](plugin-src/README.md).
 
+Microsoft 365 outbound email has its own **Microsoft Graph** channel. Grant the
+Entra application `Mail.Send` application permission with admin consent, restrict
+its mailbox access in Exchange, and configure the tenant ID, client ID, client
+secret, and From mailbox in Channels. Select it as the default outbound email
+channel to use it for notifications, transactional email, and threaded replies.
+
+Microsoft inbound mail uses delegated Graph `Mail.ReadWrite` and `offline_access`.
+Existing Microsoft mailbox connections must reconnect to consent to Graph; replace
+any saved IMAP-only custom scopes as well. Google and generic mailboxes retain
+their existing IMAP transport.
+
 **Internationalization**
 
 - Fifteen built-in languages: English, Deutsch, Español, Français, Italiano, Nederlands, Polski, Português (Brasil), العربية, فارسی, Русский, Українська, 简体中文, 日本語, and 한국어, with right-to-left support for Arabic and Persian.
