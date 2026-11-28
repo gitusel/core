@@ -102,6 +102,18 @@ func (d *graphBaselineDB) QueryRowContext(context.Context, string, ...any) *sql.
 func (d *graphBaselineDB) QueryReadContext(context.Context, string, ...any) (*sql.Rows, error) {
 	return nil, nil
 }
+func (d *graphBaselineDB) QueryRowWrite(query string, args ...any) *sql.Row {
+	return nil
+}
+func (d *graphBaselineDB) QueryRowWriteContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return nil
+}
+func (d *graphBaselineDB) QueryWrite(query string, args ...any) (*sql.Rows, error) {
+	return nil, nil
+}
+func (d *graphBaselineDB) QueryWriteContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return nil, nil
+}
 func (d *graphBaselineDB) QueryRowReadContext(context.Context, string, ...any) *sql.Row {
 	return nil
 }
