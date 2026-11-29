@@ -15,9 +15,15 @@ package teams
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"windshift/internal/models"
 )
+
+// windshiftOwnTag marks posts this integration authored. It is duplicated from
+// services.WindshiftTag on purpose: the teams package must not import services,
+// and the tag is part of the wire contract between the two directions.
+const windshiftOwnTag = "[Windshift]"
 
 // ErrNotAvailable reports that a provider can reach Teams in principle but this
 // build does not implement it yet. It is distinct from a configuration or
@@ -75,4 +81,24 @@ type Source interface {
 // them implies another.
 type Provider interface {
 	OpenChannel(ctx context.Context, config *models.ChannelConfig, ref ChannelRef) (Source, error)
+}
+
+// IngestableTypes lists the Graph chatMessage types that carry author content.
+// System events and tombstones arrive through the same channel but would open
+// empty tickets, so they are filtered before a consumer sees them.
+var IngestableTypes = map[string]bool{
+	"message": true,
+	"":        true, // Graph omits the field for user messages
+}
+
+// IngestableType reports whether a Graph messageType is a real post.
+func IngestableType(messageType string) bool {
+	return IngestableTypes[messageType]
+}
+
+// IsOwnTag reports whether a message body was written by this integration.
+// It is the loop guard: a post mirrored into Teams must not come back through
+// the webhook as a second, duplicate comment.
+func IsOwnTag(bodyHTML string) bool {
+	return strings.Contains(bodyHTML, windshiftOwnTag)
 }

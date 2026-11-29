@@ -4999,6 +4999,37 @@ END $$;
 		SQLite:        `ALTER TABLE email_intake_state ADD COLUMN graph_delta_link TEXT NOT NULL DEFAULT ''`,
 		Postgres:      `ALTER TABLE email_intake_state ADD COLUMN IF NOT EXISTS graph_delta_link TEXT NOT NULL DEFAULT ''`,
 	},
+	{
+		// Teams ingestion arrived after the fork's graph-delta migration, so it
+		// appends here. The table is created in teams.sql for fresh installs;
+		// this migration brings existing installs forward.
+		Version:       "20261118_teams_ticket_mapping",
+		Name:          "Link Microsoft Teams messages to the tickets they open",
+		CheckSQLite:   sqliteTableCheck("teams_ticket_mapping"),
+		CheckPostgres: pgTableCheck("teams_ticket_mapping"),
+		SQLite: `CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
+			teams_message_id TEXT PRIMARY KEY,
+			channel_id INTEGER NOT NULL,
+			ticket_id INTEGER NOT NULL,
+			is_root BOOLEAN DEFAULT false,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+			FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
+		);
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);`,
+		Postgres: `CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
+			teams_message_id TEXT PRIMARY KEY,
+			channel_id INTEGER NOT NULL,
+			ticket_id INTEGER NOT NULL,
+			is_root BOOLEAN DEFAULT false,
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+			FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
+		);
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);`,
+	},
 }
 
 const userItemActivityRecencyIndexes = `

@@ -70,6 +70,14 @@ func NewMicrosoftProvider(clientID, clientSecret, tenantID string, scopes []stri
 	}
 }
 
+// NewTeamsProvider returns a provider bound to no mail identity. Teams reads
+// its Graph app credentials from the channel config on every OpenChannel call,
+// because each Teams channel is its own Graph target and a single instance may
+// serve channels from different tenants.
+func NewTeamsProvider() *MicrosoftProvider {
+	return &MicrosoftProvider{}
+}
+
 // GetType returns the provider type identifier
 func (p *MicrosoftProvider) GetType() string {
 	return models.EmailProviderTypeMicrosoft
@@ -166,12 +174,42 @@ func (p *MicrosoftProvider) OpenMailbox(ctx context.Context, config *models.Chan
 // read/delete. Mail is reached through OpenMailbox and Teams through here, so
 // adding a third workload (SharePoint files) is another capability rather than
 // a redesign of either.
-//
-// The workload is not implemented yet. This returns ErrNotAvailable instead of
-// a source that would silently deliver nothing, so a configured channel cannot
-// look healthy while no message ever arrives.
-func (p *MicrosoftProvider) OpenChannel(context.Context, *models.ChannelConfig, teams.ChannelRef) (teams.Source, error) {
-	return nil, fmt.Errorf("microsoft Teams channels are declared but not implemented yet: %w", teams.ErrNotAvailable)
+func (p *MicrosoftProvider) OpenChannel(ctx context.Context, config *models.ChannelConfig, ref teams.ChannelRef) (teams.Source, error) {
+	if config == nil {
+		return nil, fmt.Errorf("teams channel requires a channel config")
+	}
+	teamID := strings.TrimSpace(ref.TeamID)
+	if teamID == "" {
+		teamID = strings.TrimSpace(config.TeamsTeamID)
+	}
+	channelID := strings.TrimSpace(ref.ChannelID)
+	if channelID == "" {
+		channelID = strings.TrimSpace(config.TeamsChannelID)
+	}
+	if teamID == "" || channelID == "" {
+		return nil, fmt.Errorf("teams channel requires a team id and a channel id")
+	}
+
+	// The caller decrypts the channel config before handing it over, so the
+	// secret here is already plaintext.
+	client, err := graph.NewClient(graph.Config{
+		TenantID:     strings.TrimSpace(config.GraphTenantID),
+		ClientID:     strings.TrimSpace(config.GraphClientID),
+		ClientSecret: strings.TrimSpace(config.GraphClientSecret),
+		BaseURL:      p.graphBaseURL,
+		HTTPClient:   p.httpClient,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("teams graph client: %w", err)
+	}
+	source, err := graph.NewTeamsSource(client, teamID, channelID)
+	if err != nil {
+		return nil, err
+	}
+	if err := source.Open(ctx, teams.ChannelRef{TeamID: teamID, ChannelID: channelID}); err != nil {
+		return nil, fmt.Errorf("teams channel %s/%s is not reachable: %w", teamID, channelID, err)
+	}
+	return source, nil
 }
 
 // Connect refuses to present Graph mail as an IMAP client.

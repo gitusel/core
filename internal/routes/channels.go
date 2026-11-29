@@ -105,4 +105,10 @@ func RegisterChannelRoutes(deps *Deps) {
 	// Webhook manual trigger endpoints
 	api.HandleH("POST /webhooks/{webhookId}/trigger", auth(deps.WebhookLimiter.Limit(http.HandlerFunc(deps.Channels.Webhook.TriggerWebhook))))
 	api.HandleH("GET /items/{id}/webhooks", auth(http.HandlerFunc(deps.Channels.Webhook.GetWebhooksForItem)))
+
+	// Microsoft Teams inbound webhook. Unauthenticated by session on purpose:
+	// the caller is a Teams relay with no Windshift account. The per-channel
+	// shared secret authenticates the request and the channel id in the path
+	// scopes it, so a leaked URL cannot write into another channel.
+	api.HandleH("POST /teams/webhook/{channelId}", deps.WebhookLimiter.Limit(http.HandlerFunc(deps.Channels.Webhook.HandleTeamsWebhook)))
 }
