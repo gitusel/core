@@ -28,6 +28,7 @@ var (
 		"widget":  true,
 		"imap":    true,
 		"graph":   true,
+		"teams":   true,
 	}
 	ValidChannelDirections = map[string]bool{
 		"inbound":  true,
@@ -52,6 +53,7 @@ var requiredChannelDirection = map[string]string{
 	"imap":    "inbound",
 	"widget":  "inbound",
 	"graph":   "outbound",
+	"teams":   "inbound",
 }
 
 // ErrInvalidChannelField is returned by Create/Update when a caller supplies

@@ -1438,7 +1438,15 @@ func (s *Server) initialize() error {
 	channelHandler.SetCredentialManager(emailCredManager)
 
 	// Webhook handler
-	webhookHandler := handlers.NewWebhookHandler(repository.NewChannelRepository(s.db), repository.NewItemRepository(s.db), webhookSender, permService, channelService, logger.NewAuditor(s.db))
+	webhookHandler := handlers.NewWebhookHandler(s.db, repository.NewChannelRepository(s.db), repository.NewItemRepository(s.db), webhookSender, permService, channelService, logger.NewAuditor(s.db))
+
+	// Microsoft Teams: inbound through the webhook handler, outbound through
+	// the comment service. Both share one provider so a single app registration
+	// serves mail and Teams.
+	teamsSyncService := services.NewTeamsSyncService(s.db, email.NewTeamsProvider())
+	webhookHandler.SetTeamsSync(teamsSyncService)
+	webhookHandler.SetEncryption(scmProviderHandler.GetEncryption())
+	commentService.SetTeamsSync(teamsSyncService)
 	portalHandler := handlers.NewPortalHandler(s.db, sessionManager, portalSessionManager, ipExtractor, attachmentStorage)
 	portalHandler.SetApprovalService(approvalService)
 	portalHandler.SetEventCoordinator(eventCoordinator)

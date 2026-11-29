@@ -243,3 +243,22 @@ CREATE INDEX IF NOT EXISTS idx_on_call_swap_requests_status ON on_call_swap_requ
 -- PostgreSQL schema builds teams after items.
 ALTER TABLE items ADD COLUMN team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_items_team_id ON items(team_id);
+
+-- Teams message -> ticket mapping. A Teams thread is identified by the message
+-- that opened it, so the root row (is_root) is the thread handle the outbound
+-- path replies to. channel_id is the Windshift channel row, not a Graph id: it
+-- carries the credentials and target workspace, and it cascades, so removing
+-- the channel removes its mappings. Declared here because teams.sql is applied
+-- after channels.sql and items.sql, which the foreign keys require.
+CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
+	teams_message_id TEXT PRIMARY KEY,
+	channel_id INTEGER NOT NULL,
+	ticket_id INTEGER NOT NULL,
+	is_root BOOLEAN DEFAULT false,
+	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+	FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
+CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);

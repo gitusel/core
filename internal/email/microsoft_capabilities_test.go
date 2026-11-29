@@ -3,6 +3,7 @@ package email
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"windshift/internal/mailbox"
@@ -28,34 +29,37 @@ func TestMicrosoftProviderOffersBothGraphWorkloads(t *testing.T) {
 	}
 }
 
-// TestMicrosoftProviderTeamsIsExplicitlyUnavailable pins that the Teams
-// capability is declared but honest: it reports that it is not implemented yet
-// instead of returning a source that would silently deliver nothing. A silent
-// no-op would let a channel look configured while no message ever arrives.
-func TestMicrosoftProviderTeamsIsExplicitlyUnavailable(t *testing.T) {
+// TestMicrosoftProviderTeamsRequiresChannelIds pins that the Teams capability
+// is no longer a placeholder: it now reaches Graph, so a missing team or channel
+// id is a configuration error, not "not implemented". A source is never returned
+// alongside an error, because a caller could then poll a channel that delivers
+// nothing.
+func TestMicrosoftProviderTeamsRequiresChannelIds(t *testing.T) {
 	p := NewMicrosoftProvider("client", "secret", "tenant", nil)
 	teamsProvider, ok := any(p).(teams.Provider)
 	if !ok {
 		t.Fatal("MicrosoftProvider does not offer the Teams capability")
 	}
 
-	_, err := teamsProvider.OpenChannel(context.Background(), &models.ChannelConfig{
+	src, err := teamsProvider.OpenChannel(context.Background(), &models.ChannelConfig{
 		GraphTenantID:     "tenant",
 		GraphClientID:     "client",
 		GraphClientSecret: "secret",
-	}, teams.ChannelRef{TeamID: "team-id", ChannelID: "19:abc@thread.tacv2"})
+	}, teams.ChannelRef{})
 	if err == nil {
-		t.Fatal("OpenChannel returned a source for an unimplemented workload")
+		t.Fatal("OpenChannel accepted a channel ref with no team or channel id")
 	}
-	if !errors.Is(err, teams.ErrNotAvailable) {
-		t.Fatalf("err = %v, want it to wrap teams.ErrNotAvailable so callers can distinguish it from a credential failure", err)
+	if errors.Is(err, teams.ErrNotAvailable) {
+		t.Fatalf("err = %v; the Teams workload is implemented, so this must not report ErrNotAvailable", err)
+	}
+	if src != nil {
+		t.Fatalf("OpenChannel returned a %T source alongside its error", src)
 	}
 }
 
 // TestTeamsProviderDoesNotNeedMailConfig keeps the capabilities independent: a
 // Teams channel must not require a mail-from address it will never use. The
-// outcome must still be the "not implemented" signal, not a configuration
-// complaint about a field Teams has no use for.
+// failure here is the missing team/channel ids, never a mail-only field.
 func TestTeamsProviderDoesNotNeedMailConfig(t *testing.T) {
 	p := NewMicrosoftProvider("client", "secret", "tenant", nil)
 	teamsProvider, ok := any(p).(teams.Provider)
@@ -66,12 +70,17 @@ func TestTeamsProviderDoesNotNeedMailConfig(t *testing.T) {
 		GraphTenantID:     "tenant",
 		GraphClientID:     "client",
 		GraphClientSecret: "secret",
+		TeamsTeamID:       "team-id",
+		TeamsChannelID:    "19:abc@thread.tacv2",
 		// GraphFromEmail deliberately absent: it is a mail-only field.
 	}, teams.ChannelRef{TeamID: "team-id", ChannelID: "19:abc@thread.tacv2"})
-	if !errors.Is(err, teams.ErrNotAvailable) {
-		t.Fatalf("err = %v, want ErrNotAvailable: Teams must not validate mail-only fields", err)
+	if err == nil {
+		t.Fatal("OpenChannel reached production Graph with placeholder credentials")
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "from") {
+		t.Fatalf("err = %v; Teams must not validate mail-only fields", err)
 	}
 	if src != nil {
-		t.Fatalf("OpenChannel returned a %T source alongside its error; a caller could poll a channel that delivers nothing", src)
+		t.Fatalf("OpenChannel returned a %T source alongside its error", src)
 	}
 }

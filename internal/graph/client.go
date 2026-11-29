@@ -226,6 +226,46 @@ func (c *Client) AccessToken(ctx context.Context) (string, error) {
 	return c.token(ctx)
 }
 
+// PostJSON issues an authenticated JSON POST and returns the response body.
+// Do drops the body, which loses the created resource id Graph returns on
+// message and reply creation; workloads that need that id use this instead.
+func (c *Client) PostJSON(ctx context.Context, path, token string, body any) ([]byte, error) {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("graph: encode request: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("graph: build request: %w", err)
+	}
+	if token == "" {
+		if token, err = c.token(ctx); err != nil {
+			return nil, err
+		}
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("graph: POST %s failed: %w", path, err)
+	}
+	defer resp.Body.Close()
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if err != nil {
+		return nil, fmt.Errorf("graph: read response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		excerpt := strings.TrimSpace(string(respBody))
+		if len(excerpt) > 300 {
+			excerpt = excerpt[:300] + "\u2026"
+		}
+		return nil, fmt.Errorf("graph: POST %s: HTTP %d: %s", path, resp.StatusCode, excerpt)
+	}
+	return respBody, nil
+}
+
 // Do issues an authenticated JSON request against the Graph API. `path` is
 // relative to the configured base URL (e.g. "/users/{id}/sendMail"). A nil
 // body sends no payload. On a non-2xx status it returns an error containing

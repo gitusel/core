@@ -182,6 +182,18 @@ type ChannelConfig struct {
 	// gates on it (WI-2365).
 	EmailTrustedAuthServIDs []string `json:"email_trusted_authserv_ids,omitempty"`
 
+	// Microsoft Teams Configuration. A Teams channel is addressed by team id
+	// plus channel id (Graph ids), and it routes posts into one workspace.
+	// Separate from mail: a Teams channel has no folders, no UID space, and no
+	// read state, so none of the IMAP/Graph mail fields apply.
+	TeamsTeamID          string `json:"teams_team_id,omitempty"`           // Graph team id
+	TeamsChannelID       string `json:"teams_channel_id,omitempty"`        // Graph channel id
+	TeamsWorkspaceID     int    `json:"teams_workspace_id,omitempty"`      // Ticket target workspace
+	TeamsInitialStatusID int    `json:"teams_initial_status_id,omitempty"` // 0 = workspace default
+	// TeamsWebhookSecret authenticates the inbound webhook. It is stored
+	// encrypted at rest like every other channel secret.
+	TeamsWebhookSecret string `json:"teams_webhook_secret,omitempty"`
+
 	// Portal Configuration
 	PortalSlug          string   `json:"portal_slug,omitempty"`        // URL-friendly identifier (e.g., "support-portal")
 	PortalWorkspaceIDs  []int    `json:"portal_workspace_ids"`         // Target workspaces for submissions

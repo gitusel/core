@@ -243,3 +243,18 @@ CREATE INDEX IF NOT EXISTS idx_on_call_swap_requests_status ON on_call_swap_requ
 -- PostgreSQL schema builds teams after items.
 ALTER TABLE items ADD COLUMN IF NOT EXISTS team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_items_team_id ON items(team_id);
+
+-- Teams message -> ticket mapping. See teams.sql for the rationale; the
+-- PostgreSQL copy differs only in timestamp types.
+CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
+	teams_message_id TEXT PRIMARY KEY,
+	channel_id INTEGER NOT NULL,
+	ticket_id INTEGER NOT NULL,
+	is_root BOOLEAN DEFAULT false,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+	FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
+CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);

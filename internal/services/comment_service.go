@@ -117,6 +117,7 @@ type CommentService struct {
 	emailReplyService   EmailReplyHandler
 	agentMentionTrigger AgentMentionTrigger
 	issueSync           CommentIssueSync
+	teamsSync           TeamsCommentSync
 	reactionCache       commentReactionCache
 }
 
@@ -333,6 +334,19 @@ func (s *CommentService) SetAgentMentionTrigger(trigger AgentMentionTrigger) {
 }
 
 // SetIssueSync wires optional external issue comment mirroring.
+// TeamsCommentSync mirrors committed public comments into a linked Teams thread.
+// It is separate from CommentIssueSync because Teams is a channel, not an issue
+// tracker: it only ever needs a reply, never an update or a close.
+type TeamsCommentSync interface {
+	PostComment(ctx context.Context, ticketID, authorID int, body string) error
+}
+
+// SetTeamsSync attaches the Teams mirror. Comments on tickets without a Teams
+// origin are ignored by the implementation, so no per-call check is needed.
+func (s *CommentService) SetTeamsSync(sync TeamsCommentSync) {
+	s.teamsSync = sync
+}
+
 func (s *CommentService) SetIssueSync(sync CommentIssueSync) {
 	s.issueSync = sync
 }
@@ -841,6 +855,23 @@ func (s *CommentService) create(ctx context.Context, params CreateCommentParams)
 		content := params.Content
 		enqueueCommentSync(func(ctx context.Context) {
 			issueSync.PushCommentToGitHub(ctx, itemID, int(commentID), authorID, content)
+		})
+	}
+
+	// Mirror the comment into Teams when the ticket came from a Teams channel.
+	// Private notes and the sync's own imported comments are excluded: private
+	// stays internal, and imported comments are already a copy of Teams.
+	if s.teamsSync != nil && !params.IsPrivate && !params.SuppressNotifications &&
+		params.PortalCustomerID == nil && metadata.SourceKind != "teams" {
+		teamsSync := s.teamsSync
+		itemID, authorID, content := params.ItemID, params.AuthorID, params.Content
+		enqueueCommentSync(func(ctx context.Context) {
+			if err := teamsSync.PostComment(ctx, itemID, authorID, content); err != nil {
+				slog.Warn("failed to mirror comment to teams",
+					slog.String("component", "comment_service"),
+					slog.Int("item_id", itemID),
+					slog.Any("error", err))
+			}
 		})
 	}
 
