@@ -919,6 +919,8 @@ func (h *ChannelHandler) testGraphConfig(ctx context.Context, cfg models.Channel
 		TenantID:     cfg.GraphTenantID,
 		ClientID:     cfg.GraphClientID,
 		ClientSecret: secret,
+		BaseURL:      cfg.GraphBaseURL,
+		TokenURL:     cfg.GraphTokenURL,
 	})
 }
 

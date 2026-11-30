@@ -100,7 +100,7 @@ func NewClient(cfg Config) (*Client, error) {
 	}
 	scope := strings.TrimSpace(cfg.Scope)
 	if scope == "" {
-		scope = Scope
+		scope = scopeForBaseURL(base)
 	}
 	return &Client{
 		cfg:        cfg,
@@ -462,6 +462,20 @@ func validateTenantID(id string) error {
 		return fmt.Errorf("graph: invalid tenant ID")
 	}
 	return nil
+}
+
+// scopeForBaseURL derives the app-only token scope from the configured Graph
+// host. The scope names the API resource, and each national cloud serves it
+// from its own host (graph.microsoft.us, dod-graph.microsoft.us,
+// microsoftgraph.chinacloudapi.cn), so the base URL alone selects the matching
+// .default scope. There is no separate scope setting to fall out of step.
+// Empty base or an unparsable host falls back to the commercial cloud scope.
+func scopeForBaseURL(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return Scope
+	}
+	return "https://" + strings.ToLower(u.Hostname()) + "/.default"
 }
 
 func validateEndpoint(raw string) error {

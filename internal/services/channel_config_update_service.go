@@ -495,7 +495,46 @@ func validateGraphEnable(config *models.ChannelConfig) error {
 	if !validBareEmail(from) {
 		return channelConfigInvalid("Graph from address must be a valid bare email address")
 	}
+	// Empty endpoints mean the standard commercial M365 cloud. A sovereign
+	// cloud may set either or both; Graph rejects anything that is not https.
+	if err := validateOptionalGraphEndpoint(config.GraphBaseURL, "Graph API endpoint"); err != nil {
+		return err
+	}
+	if err := validateOptionalGraphEndpoint(config.GraphTokenURL, "Graph token endpoint"); err != nil {
+		return err
+	}
 	return nil
+}
+
+func validateOptionalGraphEndpoint(raw, label string) error {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Hostname() == "" {
+		return channelConfigInvalid(label + " must be an absolute https URL")
+	}
+	if parsed.Scheme != "https" {
+		return channelConfigInvalid(label + " must be an absolute https URL")
+	}
+	// Userinfo would hide the real host in logs and would be sent in the
+	// request URL, so reject it outright.
+	if parsed.User != nil {
+		return channelConfigInvalid(label + " must not contain a user name or password")
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" {
+		return channelConfigInvalid(label + " must not contain a query or fragment")
+	}
+	return nil
+}
+
+// normalizeGraphEndpoint compares Graph endpoint settings by value, not
+// formatting, so re-saving "https://host/v1.0/" does not look like a cloud
+// switch and discard the stored client secret.
+func normalizeGraphEndpoint(value any) string {
+	raw, _ := value.(string)
+	return strings.TrimRight(strings.TrimSpace(raw), "/")
 }
 
 func mergeChannelConfig(existingJSON string, incoming map[string]any) (map[string]any, models.ChannelConfig, error) {
@@ -518,6 +557,8 @@ func mergeChannelConfig(existingJSON string, incoming map[string]any) (map[strin
 	previousMailbox := effectiveOAuthMailbox(merged)
 	previousGraphClient, _ := merged["graph_client_id"].(string)
 	previousGraphTenant, _ := merged["graph_tenant_id"].(string)
+	previousGraphBase := normalizeGraphEndpoint(merged["graph_base_url"])
+	previousGraphToken := normalizeGraphEndpoint(merged["graph_token_url"])
 	for key, value := range incoming {
 		if isChannelSecretField(key) {
 			if value == nil {
@@ -552,9 +593,13 @@ func mergeChannelConfig(existingJSON string, incoming map[string]any) (map[strin
 	}
 	currentGraphClient, _ := merged["graph_client_id"].(string)
 	currentGraphTenant, _ := merged["graph_tenant_id"].(string)
-	// A blank secret is not a new credential. Changing the Graph app identity
-	// discards the secret that belonged to the previous app.
-	if previousGraphClient != currentGraphClient || previousGraphTenant != currentGraphTenant {
+	currentGraphBase := normalizeGraphEndpoint(merged["graph_base_url"])
+	currentGraphToken := normalizeGraphEndpoint(merged["graph_token_url"])
+	// A blank secret is not a new credential. Changing the Graph app identity —
+	// including the cloud, which is a different app registration — discards the
+	// secret that belonged to the previous app.
+	if previousGraphClient != currentGraphClient || previousGraphTenant != currentGraphTenant ||
+		previousGraphBase != currentGraphBase || previousGraphToken != currentGraphToken {
 		if secret, _ := incoming["graph_client_secret"].(string); secret == "" {
 			delete(merged, "graph_client_secret")
 		}

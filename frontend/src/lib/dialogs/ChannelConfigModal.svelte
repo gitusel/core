@@ -145,6 +145,8 @@
     secret_stored: false,
     from_email: '',
     from_name: '',
+    base_url: '',
+    token_url: '',
     enabled: false
   });
 
@@ -283,6 +285,8 @@
           secret_stored: channel.has_graph_client_secret === true,
           from_email: config.graph_from_email || '',
           from_name: config.graph_from_name || '',
+          base_url: config.graph_base_url || '',
+          token_url: config.graph_token_url || '',
           enabled: channel.status === 'enabled'
         };
       } else if (channel.type === 'form') {
