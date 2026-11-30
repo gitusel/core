@@ -28,7 +28,7 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "licenses:generate": "node scripts/generate-license-manifest.mjs",
-    "typecheck": "svelte-check --threshold error",
+    "typecheck": "node --max-old-space-size=6144 ./node_modules/svelte-check/bin/svelte-check --threshold error",
     "tauri:dev": "cd ../../desktop && ./build.sh && cargo tauri dev",
     "tauri:build": "cd ../../desktop && ./build.sh --all",
     "check:hmr-boundaries": "node scripts/check-hmr-boundaries.js && node scripts/check-openui-components.mjs"
