@@ -192,11 +192,18 @@ func (p *MicrosoftProvider) OpenChannel(ctx context.Context, config *models.Chan
 
 	// The caller decrypts the channel config before handing it over, so the
 	// secret here is already plaintext.
+	// Teams channels carry the same graph_* fields as Graph mail, including the
+	// optional national-cloud endpoints; p.graphBaseURL is the test override.
+	baseURL := strings.TrimSpace(config.GraphBaseURL)
+	if baseURL == "" {
+		baseURL = p.graphBaseURL
+	}
 	client, err := graph.NewClient(graph.Config{
 		TenantID:     strings.TrimSpace(config.GraphTenantID),
 		ClientID:     strings.TrimSpace(config.GraphClientID),
 		ClientSecret: strings.TrimSpace(config.GraphClientSecret),
-		BaseURL:      p.graphBaseURL,
+		BaseURL:      baseURL,
+		TokenURL:     strings.TrimSpace(config.GraphTokenURL),
 		HTTPClient:   p.httpClient,
 	})
 	if err != nil {

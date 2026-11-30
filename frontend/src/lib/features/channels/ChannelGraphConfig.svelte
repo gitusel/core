@@ -18,6 +18,8 @@
       secret_stored: false,
       from_email: '',
       from_name: '',
+      base_url: '',
+      token_url: '',
       enabled: false
     }),
     onSave = () => {}
@@ -63,7 +65,6 @@
         };
       }
     } catch (error) {
-      console.error('Failed to test Graph channel:', error);
       testResult = {
         success: false,
         message: t('channel.testEmailFailed') + ': ' + (error.message || error),
@@ -87,7 +88,23 @@
     if (formData.enabled && !formData.client_secret?.trim() && !formData.secret_stored) {
       return { valid: false, message: t('channel.clientSecretRequired') };
     }
+    for (const endpoint of [formData.base_url, formData.token_url]) {
+      if (!endpoint?.trim()) continue;
+      if (!absoluteHttpsEndpoint(endpoint)) {
+        return { valid: false, message: t('channel.graphEndpointInvalid') };
+      }
+    }
     return { valid: true };
+  }
+
+  // absoluteHttpsEndpoint mirrors validateOptionalGraphEndpoint on the server:
+  // an absolute HTTPS URL with no userinfo, query, or fragment.
+  function absoluteHttpsEndpoint(value) {
+    const trimmed = (value ?? '').trim();
+    if (!/^https:\/\/[A-Za-z0-9._~%!$&'()*+,;=:@-]+(\/|$)/i.test(trimmed)) return false;
+    const authority = trimmed.slice('https://'.length).split(/[/?#]/)[0];
+    if (authority.includes('@')) return false;
+    return !/[?#]/.test(trimmed);
   }
 
   export function getConfig() {
@@ -97,7 +114,10 @@
       // Blank means keep the stored ciphertext. JSON null is the explicit clear.
       graph_client_secret: formData.client_secret || undefined,
       graph_from_email: formData.from_email.trim(),
-      graph_from_name: formData.from_name?.trim() || ''
+      graph_from_name: formData.from_name?.trim() || '',
+      // Blank means the standard Microsoft 365 cloud endpoints.
+      graph_base_url: formData.base_url?.trim() || '',
+      graph_token_url: formData.token_url?.trim() || ''
     };
   }
 
@@ -163,6 +183,25 @@
         placeholder={t('channel.graphFromNamePlaceholder')}
         dataTestid="graph-from-name"
         bind:value={formData.from_name}
+      />
+    </div>
+
+    <div class="pt-4 border-t space-y-4" style="border-color: var(--ds-border);">
+      <h5 class="text-sm font-semibold" style="color: var(--ds-text);">{t('channel.graphCloudSettings')}</h5>
+      <DescriptionText>{t('channel.graphCloudSettingsHelp')}</DescriptionText>
+      <TextField
+        label={t('channel.graphBaseURL')}
+        labelColor="default"
+        placeholder={t('channel.graphBaseURLPlaceholder')}
+        dataTestid="graph-base-url"
+        bind:value={formData.base_url}
+      />
+      <TextField
+        label={t('channel.graphTokenURL')}
+        labelColor="default"
+        placeholder={t('channel.graphTokenURLPlaceholder')}
+        dataTestid="graph-token-url"
+        bind:value={formData.token_url}
       />
     </div>
 

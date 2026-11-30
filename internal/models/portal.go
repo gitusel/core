@@ -116,6 +116,12 @@ type ChannelConfig struct {
 	GraphClientSecret string `json:"graph_client_secret,omitempty"` // App client secret (encrypted at rest)
 	GraphFromEmail    string `json:"graph_from_email,omitempty"`    // Mailbox UPN to send as (From / sendMail path)
 	GraphFromName     string `json:"graph_from_name,omitempty"`     // Display name for the From header
+	// GraphBaseURL and GraphTokenURL select a sovereign cloud (GCC High / DoD /
+	// China via 21Vianet). Empty means the commercial cloud endpoints. The
+	// token scope is derived from GraphBaseURL's host, so there is no third
+	// setting to keep in sync.
+	GraphBaseURL  string `json:"graph_base_url,omitempty"`  // e.g. https://graph.microsoft.us/v1.0
+	GraphTokenURL string `json:"graph_token_url,omitempty"` // e.g. https://login.microsoftonline.us
 	// Webhook Configuration
 	WebhookURL              string            `json:"webhook_url,omitempty"`
 	WebhookSecret           string            `json:"webhook_secret,omitempty"`

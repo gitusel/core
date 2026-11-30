@@ -97,6 +97,8 @@ func (s *Sender) client(ctx context.Context) (*Client, error) {
 		TenantID:     s.cfg.GraphTenantID,
 		ClientID:     s.cfg.GraphClientID,
 		ClientSecret: secret,
+		BaseURL:      s.cfg.GraphBaseURL,
+		TokenURL:     s.cfg.GraphTokenURL,
 	}
 	if s.testHTTP != nil {
 		cfg.HTTPClient = s.testHTTP
