@@ -174,3 +174,70 @@ func testSender(srv *httptest.Server, cfg models.ChannelConfig) *Sender {
 	return s
 }
 
+// TestSovereignCloudEndpointsDeriveTokenURLAndScope locks the national-cloud
+// contract: the configured Graph host selects the token scope, and an empty
+// configuration keeps the commercial Microsoft 365 endpoints.
+func TestSovereignCloudEndpointsDeriveTokenURLAndScope(t *testing.T) {
+	cases := []struct {
+		name      string
+		baseURL   string
+		tokenURL  string
+		wantBase  string
+		wantToken string
+		wantScope string
+	}{
+		{
+			name:      "commercial defaults",
+			wantBase:  "https://graph.microsoft.com/v1.0",
+			wantToken: "https://login.microsoftonline.com/tenant/oauth2/v2.0/token",
+			wantScope: "https://graph.microsoft.com/.default",
+		},
+		{
+			name:      "gcc high",
+			baseURL:   "https://graph.microsoft.us/v1.0",
+			tokenURL:  "https://login.microsoftonline.us",
+			wantBase:  "https://graph.microsoft.us/v1.0",
+			wantToken: "https://login.microsoftonline.us/tenant/oauth2/v2.0/token",
+			wantScope: "https://graph.microsoft.us/.default",
+		},
+		{
+			name:      "dod keeps its own graph host",
+			baseURL:   "https://dod-graph.microsoft.us/v1.0",
+			tokenURL:  "https://login.microsoftonline.us",
+			wantBase:  "https://dod-graph.microsoft.us/v1.0",
+			wantToken: "https://login.microsoftonline.us/tenant/oauth2/v2.0/token",
+			wantScope: "https://dod-graph.microsoft.us/.default",
+		},
+		{
+			name:      "china operated by 21vianet",
+			baseURL:   "https://microsoftgraph.chinacloudapi.cn/v1.0",
+			tokenURL:  "https://login.chinacloudapi.cn",
+			wantBase:  "https://microsoftgraph.chinacloudapi.cn/v1.0",
+			wantToken: "https://login.chinacloudapi.cn/tenant/oauth2/v2.0/token",
+			wantScope: "https://microsoftgraph.chinacloudapi.cn/.default",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := NewClient(Config{
+				TenantID:     "tenant",
+				ClientID:     "client",
+				ClientSecret: "secret",
+				BaseURL:      tc.baseURL,
+				TokenURL:     tc.tokenURL,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.baseURL != tc.wantBase {
+				t.Errorf("baseURL = %q, want %q", c.baseURL, tc.wantBase)
+			}
+			if c.tokenURL != tc.wantToken {
+				t.Errorf("tokenURL = %q, want %q", c.tokenURL, tc.wantToken)
+			}
+			if c.scope != tc.wantScope {
+				t.Errorf("scope = %q, want %q", c.scope, tc.wantScope)
+			}
+		})
+	}
+}

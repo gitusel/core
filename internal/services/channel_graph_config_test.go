@@ -76,3 +76,87 @@ func TestValidateGraphEnableRequiresGraphFields(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestValidateGraphEnableEndpointOverrides(t *testing.T) {
+	base := models.ChannelConfig{
+		GraphTenantID:     "tenant",
+		GraphClientID:     "client",
+		GraphClientSecret: "enc:stored",
+		GraphFromEmail:    "box@contoso.example",
+	}
+
+	// Blank endpoints keep the standard Microsoft 365 cloud.
+	if err := validateGraphEnable(&base); err != nil {
+		t.Fatalf("blank endpoints rejected: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		baseURL string
+		token   string
+		wantErr bool
+	}{
+		{name: "gcc high", baseURL: "https://graph.microsoft.us/v1.0", token: "https://login.microsoftonline.us"},
+		{name: "dod", baseURL: "https://dod-graph.microsoft.us/v1.0", token: "https://login.microsoftonline.us"},
+		{name: "api only", baseURL: "https://graph.microsoft.us/v1.0"},
+		{name: "cleartext", baseURL: "http://graph.microsoft.us/v1.0", wantErr: true},
+		{name: "relative", token: "/oauth2/token", wantErr: true},
+		{name: "query", baseURL: "https://graph.microsoft.us/v1.0?x=1", wantErr: true},
+		{name: "userinfo", baseURL: "https://user:pass@graph.microsoft.us/v1.0", wantErr: true},
+		{name: "fragment", token: "https://login.microsoftonline.us/#x", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := base
+			cfg.GraphBaseURL = tc.baseURL
+			cfg.GraphTokenURL = tc.token
+			err := validateGraphEnable(&cfg)
+			if tc.wantErr && err == nil {
+				t.Fatal("expected rejection")
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected rejection: %v", err)
+			}
+		})
+	}
+}
+
+func TestGraphCloudChangeDiscardsStoredSecret(t *testing.T) {
+	stored := `{"graph_tenant_id":"tenant","graph_client_id":"client","graph_client_secret":"enc:stored","graph_from_email":"box@contoso.example","graph_base_url":"https://graph.microsoft.us/v1.0"}`
+
+	// Re-saving the same cloud keeps the ciphertext when the secret is blank.
+	merged, _, err := mergeChannelConfig(stored, map[string]any{"graph_client_secret": ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if merged["graph_client_secret"] != "enc:stored" {
+		t.Fatalf("unchanged cloud replaced the stored secret: %#v", merged["graph_client_secret"])
+	}
+
+	// Switching clouds points at a different app registration, so the old
+	// secret cannot be reused.
+	merged, _, err = mergeChannelConfig(stored, map[string]any{
+		"graph_client_secret": "",
+		"graph_token_url":     "https://login.microsoftonline.us",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := merged["graph_client_secret"]; ok {
+		t.Fatalf("cloud change kept the previous secret: %#v", merged["graph_client_secret"])
+	}
+}
+
+func TestGraphEndpointSlashOnlyEditKeepsStoredSecret(t *testing.T) {
+	stored := `{"graph_tenant_id":"tenant","graph_client_id":"client","graph_client_secret":"enc:stored","graph_from_email":"box@contoso.example","graph_base_url":"https://graph.microsoft.us/v1.0"}`
+	merged, _, err := mergeChannelConfig(stored, map[string]any{
+		"graph_client_secret": "",
+		// Same endpoint, trailing slash added: not a cloud switch.
+		"graph_base_url": "https://graph.microsoft.us/v1.0/",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if merged["graph_client_secret"] != "enc:stored" {
+		t.Fatalf("slash-only edit discarded the stored secret: %#v", merged["graph_client_secret"])
+	}
+}
