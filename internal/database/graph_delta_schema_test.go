@@ -26,16 +26,16 @@ func TestGraphDeltaSchemaFreshAndUpgrade(t *testing.T) {
 				t.Fatal(err)
 			}
 			var channelID, intakeID int
-	if err := db.QueryRowWrite(`INSERT INTO channels (name, type, direction) VALUES ('Graph mailbox', 'email', 'inbound') RETURNING id`).Scan(&channelID); err != nil {
+			if err := db.QueryRowWrite(`INSERT INTO channels (name, type, direction) VALUES ('Graph mailbox', 'email', 'inbound') RETURNING id`).Scan(&channelID); err != nil {
 			}
-	if err := db.QueryRowWrite(`INSERT INTO intakes (mailbox_id) VALUES (?) RETURNING id`, channelID).Scan(&intakeID); err != nil {
+			if err := db.QueryRowWrite(`INSERT INTO intakes (mailbox_id) VALUES (?) RETURNING id`, channelID).Scan(&intakeID); err != nil {
 			}
-	if _, err := db.ExecWrite(`INSERT INTO email_intake_state (intake_id, last_uid, uid_validity, failed_message_uid, failed_message_uid_validity, failed_message_count) VALUES (?, 42, 99, 43, 99, 2)`, intakeID); err != nil {
+			if _, err := db.ExecWrite(`INSERT INTO email_intake_state (intake_id, last_uid, uid_validity, failed_message_uid, failed_message_uid_validity, failed_message_count) VALUES (?, 42, 99, 43, 99, 2)`, intakeID); err != nil {
 			}
 			if upgrade {
-	if _, err := db.ExecWrite(`ALTER TABLE email_intake_state DROP COLUMN graph_delta_link`); err != nil {
+				if _, err := db.ExecWrite(`ALTER TABLE email_intake_state DROP COLUMN graph_delta_link`); err != nil {
 				}
-	if _, err := db.ExecWrite(`DELETE FROM schema_migrations WHERE version = '20261117_intake_graph_delta'`); err != nil {
+				if _, err := db.ExecWrite(`DELETE FROM schema_migrations WHERE version = '20261117_intake_graph_delta'`); err != nil {
 				}
 				if err := db.Initialize(); err != nil {
 					t.Fatal(err)
