@@ -249,7 +249,7 @@ type teamsWebhookPayload struct {
 
 // HandleTeamsWebhook receives pushed Microsoft Teams messages for one channel.
 //
-// POST /api/teams/webhook/{channelId}
+// POST /api/teams-webhook/{channelId}
 //
 // The channel row supplies the team/channel ids, the target workspace, and the
 // shared secret. Authentication is a constant-time secret comparison: an

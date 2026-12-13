@@ -110,5 +110,9 @@ func RegisterChannelRoutes(deps *Deps) {
 	// the caller is a Teams relay with no Windshift account. The per-channel
 	// shared secret authenticates the request and the channel id in the path
 	// scopes it, so a leaked URL cannot write into another channel.
-	api.HandleH("POST /teams/webhook/{channelId}", deps.WebhookLimiter.Limit(http.HandlerFunc(deps.Channels.Webhook.HandleTeamsWebhook)))
+	//
+	// It lives outside /teams/{id} because that namespace belongs to the
+	// authenticated Teams resource; a wildcard segment there made
+	// /teams/webhook/{channelId} ambiguous with /teams/{id}/members.
+	api.HandleH("POST /teams-webhook/{channelId}", deps.WebhookLimiter.Limit(http.HandlerFunc(deps.Channels.Webhook.HandleTeamsWebhook)))
 }
