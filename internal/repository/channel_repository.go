@@ -347,11 +347,15 @@ func (r *ChannelRepository) Create(ctx context.Context, tx database.Tx, channel 
 func (r *ChannelRepository) Update(ctx context.Context, tx database.Tx, channel *models.Channel) error {
 	channel.UpdatedAt = time.Now()
 
+	// Direction is written only when supplied: an empty value keeps the stored
+	// one, so callers that do not manage direction cannot reset it.
 	result, err := tx.Exec(`
 		UPDATE channels
-		SET name = ?, description = ?, category_id = ?, updated_at = ?
+		SET name = ?, description = ?, category_id = ?,
+		    direction = CASE WHEN ? = '' THEN direction ELSE ? END,
+		    updated_at = ?
 		WHERE id = ? AND plugin_name IS NULL`,
-		channel.Name, channel.Description, channel.CategoryID, channel.UpdatedAt, channel.ID,
+		channel.Name, channel.Description, channel.CategoryID, channel.Direction, channel.Direction, channel.UpdatedAt, channel.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update channel: %w", err)
@@ -361,7 +365,6 @@ func (r *ChannelRepository) Update(ctx context.Context, tx database.Tx, channel 
 	if rowsAffected == 0 {
 		return ErrNotFound
 	}
-
 	return nil
 }
 
@@ -1692,6 +1695,7 @@ func (r *ChannelRepository) ConsumeOAuthState(ctx context.Context, state string,
 func ScrubChannelForResponse(channel *models.Channel) {
 	channel.HasEmailOAuthClientSecret = channelConfigHasSecret(channel.Config, "email_oauth_client_secret")
 	channel.HasGraphClientSecret = channelConfigHasSecret(channel.Config, "graph_client_secret")
+	channel.HasTeamsWebhookSecret = channelConfigHasSecret(channel.Config, "teams_webhook_secret")
 	channel.Config = ScrubChannelConfig(channel.Config)
 }
 
@@ -1729,6 +1733,7 @@ func ScrubChannelConfig(configJSON string) string {
 	delete(config, "webhook_secret")
 	delete(config, "email_oauth_client_secret")
 	delete(config, "graph_client_secret")
+	delete(config, "teams_webhook_secret")
 	delete(config, "email_oauth_access_token")
 	delete(config, "email_oauth_refresh_token")
 
@@ -1758,19 +1763,19 @@ func (r *ChannelRepository) PromoteDefaultOutbound(ctx context.Context, tx datab
 	if plugin.Valid && plugin.String != "" {
 		return fmt.Errorf("cannot modify plugin-managed channel")
 	}
-	if direction != "outbound" || (channelType != "smtp" && channelType != "graph") {
+	if direction != "outbound" || (channelType != "smtp" && channelType != "outbound") {
 		return fmt.Errorf("%w: only an outbound SMTP or Graph channel can be the default notification channel", ErrInvalidInput)
 	}
 	now := time.Now()
 	if _, err = tx.ExecContext(ctx, `
 		UPDATE channels SET is_default = false, updated_at = ?
-		WHERE direction = 'outbound' AND type IN ('smtp', 'graph') AND id != ? AND COALESCE(is_default, false) = true
+		WHERE direction = 'outbound' AND type IN ('smtp', 'outbound') AND id != ? AND COALESCE(is_default, false) = true
 	`, now, id); err != nil {
 		return fmt.Errorf("clear previous default outbound mail channel: %w", err)
 	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE channels SET is_default = true, updated_at = ?
-		WHERE id = ? AND plugin_name IS NULL AND direction = 'outbound' AND type IN ('smtp', 'graph')
+		WHERE id = ? AND plugin_name IS NULL AND direction = 'outbound' AND type IN ('smtp', 'outbound')
 	`, now, id)
 	if err != nil {
 		return fmt.Errorf("promote default outbound mail channel: %w", err)

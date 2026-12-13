@@ -169,6 +169,7 @@ type Server struct {
 	slaLoopCancel                context.CancelFunc
 	slaTestClock                 *sla.TestClock
 	emailScheduler               *scheduler.EmailScheduler
+	teamsChannelPoller           *scheduler.TeamsChannelPoller
 	ticketImport                 *services.TicketImportService
 	emailTrackingRetention       *scheduler.EmailTrackingRetentionSweeper
 	portalAuthRetention          *scheduler.PortalAuthRetentionSweeper
@@ -558,7 +559,7 @@ func (s *Server) initialize() error {
 		}
 		return smtpSender.WithConfig(cfg), nil
 	})
-	outboundRegistry.Register("graph", func(cfg *models.ChannelConfig) (outbound.Sender, error) {
+	outboundRegistry.Register("outbound", func(cfg *models.ChannelConfig) (outbound.Sender, error) {
 		if cfg == nil {
 			return nil, fmt.Errorf("graph channel config is required")
 		}
@@ -1480,6 +1481,13 @@ func (s *Server) initialize() error {
 	webhookHandler.SetTeamsSync(teamsSyncService)
 	webhookHandler.SetEncryption(scmProviderHandler.GetEncryption())
 	commentService.SetTeamsSync(teamsSyncService)
+	// Teams inbound by Graph polling: no public URL or change subscription is
+	// needed, only the app's read access to the channel. The webhook remains
+	// available for pushed messages.
+	s.teamsChannelPoller = scheduler.NewTeamsChannelPoller(s.db, email.NewTeamsProvider(), teamsSyncService, s.secretEncryption)
+	s.teamsChannelPoller.SetPollInterval(cfg.Email.PollInterval)
+	s.teamsChannelPoller.Start()
+	slog.Info("teams channel poller started (Graph polling)")
 	portalHandler := handlers.NewPortalHandler(s.db, sessionManager, portalSessionManager, ipExtractor, attachmentStorage)
 	portalHandler.SetApprovalService(approvalService)
 	portalHandler.SetEventCoordinator(eventCoordinator)
@@ -2757,6 +2765,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.emailScheduler != nil {
 		slog.Info("stopping email scheduler")
 		s.emailScheduler.Stop()
+	}
+
+	if s.teamsChannelPoller != nil {
+		slog.Info("stopping teams channel poller")
+		s.teamsChannelPoller.Stop()
 	}
 
 	if s.emailTrackingRetention != nil {

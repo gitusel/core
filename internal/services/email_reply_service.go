@@ -1091,7 +1091,7 @@ func smtpFromEmail(db database.Database) string {
 		return fallbackSMTPFromEmail
 	}
 	from := strings.TrimSpace(cfg.SMTPFromEmail)
-	if channelType == "graph" {
+	if channelType == "outbound" {
 		from = strings.TrimSpace(cfg.GraphFromEmail)
 	}
 	if from == "" {
@@ -1104,7 +1104,7 @@ func selectedMailChannel(db database.Database) (channelType, configJSON string, 
 	err = db.QueryRow(`
 		SELECT type, COALESCE(config, '{}') FROM channels
 		WHERE direction = 'outbound' AND status = 'enabled' AND is_default = true
-		  AND type IN ('smtp', 'graph')
+		  AND type IN ('smtp', 'outbound')
 		ORDER BY updated_at DESC
 		LIMIT 1
 	`).Scan(&channelType, &configJSON)
@@ -1112,7 +1112,7 @@ func selectedMailChannel(db database.Database) (channelType, configJSON string, 
 		err = db.QueryRow(`
 			SELECT type, COALESCE(config, '{}') FROM channels
 			WHERE direction = 'outbound' AND status = 'enabled'
-			  AND type IN ('smtp', 'graph')
+			  AND type IN ('smtp', 'outbound')
 			ORDER BY CASE type WHEN 'smtp' THEN 0 ELSE 1 END, updated_at DESC
 			LIMIT 1
 		`).Scan(&channelType, &configJSON)

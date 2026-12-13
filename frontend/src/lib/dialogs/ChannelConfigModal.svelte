@@ -3,6 +3,7 @@
   import LifeBuoy from '@lucide/svelte/icons/life-buoy';
   import Settings from '@lucide/svelte/icons/settings';
   import Webhook from '@lucide/svelte/icons/webhook';
+  import MessageSquare from '@lucide/svelte/icons/message-square';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Users from '@lucide/svelte/icons/users';
   import Globe from '@lucide/svelte/icons/globe';
@@ -30,6 +31,7 @@
   import ChannelEmailConfig from '../features/channels/ChannelEmailConfig.svelte';
   import ChannelSMTPConfig from '../features/channels/ChannelSMTPConfig.svelte';
   import ChannelGraphConfig from '../features/channels/ChannelGraphConfig.svelte';
+  import ChannelTeamsConfig from '../features/channels/ChannelTeamsConfig.svelte';
   import ChannelFormConfig from '../features/channels/ChannelFormConfig.svelte';
   import FormBuilder from '../features/channels/FormBuilder.svelte';
   import { channelBasicFormData, loadPortalConnectedMailboxes, portalChannelFormData, tryParseChannelConfig } from '../features/channels/channelAdmin.js';
@@ -59,6 +61,7 @@
   let smtpConfigRef = $state(null);
   let formConfigRef = $state(null);
   let graphConfigRef = $state(null);
+  let teamsConfigRef = $state(null);
   let useAsDefault = $state(false);
 
   // Inbound portal channels for the email channel's connected-portal select,
@@ -145,6 +148,22 @@
     from_name: '',
     base_url: '',
     token_url: '',
+    enabled: false
+  });
+  let teamsFormData = $state({
+    tenant_id: '',
+    client_id: '',
+    client_secret: '',
+    secret_stored: false,
+    team_id: '',
+    channel_graph_id: '',
+    workspace_id: 0,
+    initial_status_id: 0,
+    webhook_secret: '',
+    webhook_secret_stored: false,
+    base_url: '',
+    token_url: '',
+    direction: 'both',
     enabled: false
   });
 
@@ -275,7 +294,7 @@
           auth_method: config.smtp_auth_method || 'auto',
           enabled: channel.status === 'enabled'
         };
-      } else if (channel.type === 'graph') {
+      } else if (channel.type === 'outbound') {
         graphFormData = {
           tenant_id: config.graph_tenant_id || '',
           client_id: config.graph_client_id || '',
@@ -285,6 +304,23 @@
           from_name: config.graph_from_name || '',
           base_url: config.graph_base_url || '',
           token_url: config.graph_token_url || '',
+          enabled: channel.status === 'enabled'
+        };
+      } else if (channel.type === 'teams') {
+        teamsFormData = {
+          tenant_id: config.graph_tenant_id || '',
+          client_id: config.graph_client_id || '',
+          client_secret: '',
+          secret_stored: channel.has_graph_client_secret === true,
+          team_id: config.teams_team_id || '',
+          channel_graph_id: config.teams_channel_id || '',
+          workspace_id: config.teams_workspace_id || 0,
+          initial_status_id: config.teams_initial_status_id || 0,
+          webhook_secret: '',
+          webhook_secret_stored: channel.has_teams_webhook_secret === true,
+          base_url: config.graph_base_url || '',
+          token_url: config.graph_token_url || '',
+          direction: channel.direction || 'both',
           enabled: channel.status === 'enabled'
         };
       } else if (channel.type === 'form') {
@@ -349,7 +385,8 @@
     if (channel.type === 'email') return emailFormData.enabled;
     if (channel.type === 'webhook') return webhookFormData.enabled;
     if (channel.type === 'smtp') return smtpFormData.enabled;
-    if (channel.type === 'graph') return graphFormData.enabled;
+    if (channel.type === 'outbound') return graphFormData.enabled;
+    if (channel.type === 'teams') return teamsFormData.enabled;
     return null;
   }
 
@@ -413,7 +450,8 @@
       'portal': Globe,
       'email': Mail,
       'smtp': Send,
-      'graph': MailForward
+      'outbound': MailForward,
+      'teams': MessageSquare
     };
     return icons[type] || LifeBuoy;
   }
@@ -440,8 +478,11 @@
       return smtpConfigRef.validate();
     }
 
-    if (channel.type === 'graph' && graphConfigRef) {
+    if (channel.type === 'outbound' && graphConfigRef) {
       return graphConfigRef.validate();
+    }
+    if (channel.type === 'teams' && teamsConfigRef) {
+      return teamsConfigRef.validate();
     }
 
     if (channel.type === 'form' && formConfigRef) {
@@ -477,7 +518,7 @@
         await channels.update(channel.id, {
           id: channel.id,
           type: channel.type,
-          direction: channel.direction,
+          direction: channel.type === 'teams' ? teamsFormData.direction : channel.direction,
           is_default: useAsDefault,
           name: channelFormData.name,
           description: channelFormData.description,
@@ -496,9 +537,12 @@
         } else if (channel.type === 'smtp' && smtpConfigRef) {
           await channels.updateConfig(channel.id, smtpConfigRef.getConfig());
           smtpConfigRef.clearSecret?.();
-        } else if (channel.type === 'graph' && graphConfigRef) {
+        } else if (channel.type === 'outbound' && graphConfigRef) {
           await channels.updateConfig(channel.id, graphConfigRef.getConfig());
           graphConfigRef.clearSecret?.();
+        } else if (channel.type === 'teams' && teamsConfigRef) {
+          await channels.updateConfig(channel.id, teamsConfigRef.getConfig());
+          teamsConfigRef.clearSecrets?.();
         } else if (channel.type === 'form' && formConfigRef) {
           await channels.updateConfig(channel.id, formConfigRef.getConfig());
         }
@@ -639,7 +683,7 @@
                   bind:value={channelFormData.description}
                 />
               </div>
-              {#if (channel.type === 'smtp' || channel.type === 'graph') && $isSystemAdmin && !isPluginOwned(channel)}
+              {#if (channel.type === 'smtp' || channel.type === 'outbound') && $isSystemAdmin && !isPluginOwned(channel)}
                 <div class="flex items-start justify-between gap-4 pt-2">
                   <div>
                     <div class="text-sm font-medium" style="color: var(--ds-text);">{t('channel.useAsDefaultNotification')}</div>
@@ -686,12 +730,18 @@
               bind:formData={smtpFormData}
               onSave={onSave}
             />
-          {:else if channel.type === 'graph'}
+          {:else if channel.type === 'outbound'}
             <ChannelGraphConfig
               bind:this={graphConfigRef}
               channelId={channel.id}
               bind:formData={graphFormData}
               onSave={onSave}
+            />
+          {:else if channel.type === 'teams'}
+            <ChannelTeamsConfig
+              bind:this={teamsConfigRef}
+              channelId={channel.id}
+              bind:formData={teamsFormData}
             />
           {:else if channel.type === 'form'}
             <ChannelFormConfig

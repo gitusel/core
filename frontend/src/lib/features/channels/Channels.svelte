@@ -353,7 +353,8 @@
         'webhook': 'outbound',
         'email': 'inbound',
         'smtp': 'outbound',
-        'graph': 'outbound'
+        'outbound': 'outbound',
+        'teams': 'both'
       };
       const direction = directionMap[channelFormData.type] || 'outbound';
 

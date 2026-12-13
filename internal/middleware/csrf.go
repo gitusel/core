@@ -31,6 +31,9 @@ var csrfExemptPrefixes = []string{
 	// SCM webhook deliveries authenticate with independent HMAC/token checks
 	// and deduplicate by delivery ID, so they have no browser session to protect.
 	"/api/scm/webhooks/",
+	// The Teams relay authenticates with a per-channel shared secret and carries
+	// no browser session.
+	"/api/teams-webhook/",
 }
 
 // CSRFValidator applies the shared browser request-origin policy without
