@@ -453,7 +453,7 @@ func (h *ChannelHandler) UpdateChannel(w http.ResponseWriter, r *http.Request) {
 	// Promoting the notification default is a separate atomic write. Demotion
 	// is not offered here: another outbound mail channel has to take the role.
 	if updates.IsDefault != existing.IsDefault {
-		if !updates.IsDefault || existing.Direction != "outbound" || (existing.Type != "smtp" && existing.Type != "graph") {
+		if !updates.IsDefault || existing.Direction != "outbound" || (existing.Type != "smtp" && existing.Type != "outbound") {
 			respondValidationError(w, r, "Promote another outbound mail channel to replace the default")
 			return
 		}
@@ -487,8 +487,16 @@ func (h *ChannelHandler) UpdateChannel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Only Teams chooses its direction per channel. For every other type the
+	// stored direction stays fixed, so an edit cannot turn a mail or portal
+	// channel into an unintended direction.
+	direction := ""
+	if existing.Type == "teams" {
+		direction = updates.Direction
+	}
 	updated, err := h.service.Update(ctx, id, services.ChannelUpdateRequest{
 		Name:        updates.Name,
+		Direction:   direction,
 		Description: updates.Description,
 		Status:      existing.Status, // status is changed via ToggleChannel only
 		IsDefault:   updates.IsDefault,
@@ -767,7 +775,7 @@ func (h *ChannelHandler) TestChannel(w http.ResponseWriter, r *http.Request) {
 		if success {
 			h.updateChannelActivity(ctx, channel.ID)
 		}
-	case "graph":
+	case "outbound":
 		success, message := h.testGraphChannelWithEmail(ctx, channel, testRequest.TestEmail)
 		result["success"] = success
 		result["message"] = message
@@ -857,7 +865,7 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 		}
 		testData.Config.WebhookSecret = secret
 	}
-	if channelType == "graph" && strings.TrimSpace(testData.Config.GraphClientSecret) == "" {
+	if channelType == "outbound" && strings.TrimSpace(testData.Config.GraphClientSecret) == "" {
 		rawConfig, configErr := h.service.GetConfig(ctx, id)
 		if configErr != nil {
 			respondInternalError(w, r, configErr)
@@ -884,7 +892,7 @@ func (h *ChannelHandler) TestChannelConfig(w http.ResponseWriter, r *http.Reques
 		} else {
 			result["message"] = "SMTP connection failed"
 		}
-	case "graph":
+	case "outbound":
 		if err := h.testGraphConfig(ctx, testData.Config); err != nil {
 			result["success"] = false
 			result["message"] = err.Error()

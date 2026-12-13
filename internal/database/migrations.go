@@ -5079,6 +5079,28 @@ END $$;
 		ALTER TABLE teams_ticket_mapping DROP CONSTRAINT teams_ticket_mapping_pkey;
 		ALTER TABLE teams_ticket_mapping ADD PRIMARY KEY (tenant_id, group_id, channel_graph_id, root_message_id, message_id);`,
 	},
+	{
+		Version:       "20261215_teams_channel_state",
+		Name:          "Persist the Teams poll checkpoint per channel",
+		CheckSQLite:   sqliteTableCheck("teams_channel_state"),
+		CheckPostgres: pgTableCheck("teams_channel_state"),
+		SQLite: `
+			CREATE TABLE IF NOT EXISTS teams_channel_state (
+				channel_id INTEGER PRIMARY KEY,
+				checkpoint TEXT NOT NULL DEFAULT '',
+				updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE
+			);
+		`,
+		Postgres: `
+			CREATE TABLE IF NOT EXISTS teams_channel_state (
+				channel_id INTEGER PRIMARY KEY,
+				checkpoint TEXT NOT NULL DEFAULT '',
+				updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE
+			);
+		`,
+	},
 }
 
 const userItemActivityRecencyIndexes = `

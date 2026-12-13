@@ -83,6 +83,8 @@ type Channel struct {
 	HasEmailOAuthClientSecret bool `json:"has_email_oauth_client_secret,omitempty"`
 	// HasGraphClientSecret reports that a scrubbed Graph app secret is stored.
 	HasGraphClientSecret bool `json:"has_graph_client_secret,omitempty"`
+	// HasTeamsWebhookSecret reports that a scrubbed Teams relay secret is stored.
+	HasTeamsWebhookSecret bool `json:"has_teams_webhook_secret,omitempty"`
 }
 
 // ChannelCategory represents a grouping for channels

@@ -6,6 +6,7 @@ import IconSend from '@tabler/icons-svelte-runes/icons/send';
 import IconStack2 from '@tabler/icons-svelte-runes/icons/stack-2';
 import IconWebhook from '@tabler/icons-svelte-runes/icons/webhook';
 import IconWorld from '@tabler/icons-svelte-runes/icons/world';
+import IconMessage2 from '@tabler/icons-svelte-runes/icons/message-2';
 
 export const channelTypes = [
   {
@@ -39,10 +40,16 @@ export const channelTypes = [
     formColor: 'var(--ds-icon-accent-orange)',
   },
   {
-    id: 'graph',
+    id: 'outbound',
     icon: IconMailForward,
     navColor: 'from-ds-nav-blue-from to-ds-nav-blue-to',
     formColor: 'var(--ds-icon-accent-blue)',
+  },
+  {
+    id: 'teams',
+    icon: IconMessage2,
+    navColor: 'from-ds-nav-purple-from to-ds-nav-purple-to',
+    formColor: 'var(--ds-icon-accent-purple)',
   },
 ];
 

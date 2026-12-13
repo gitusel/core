@@ -54,6 +54,8 @@ func NewTeamsSyncService(db database.Database, provider teams.Provider) *TeamsSy
 type teamsChannelConfig struct {
 	ChannelRowID int
 	WorkspaceID  int
+	Status       string
+	Direction    string
 	TeamID       string
 	GraphChannel string
 	// TenantID is the directory the channel's app registration belongs to.
@@ -64,15 +66,15 @@ type teamsChannelConfig struct {
 
 // loadChannel resolves a Windshift channel row plus its parsed config.
 func (s *TeamsSyncService) loadChannel(ctx context.Context, channelRowID int) (*teamsChannelConfig, error) {
-	var configJSON string
+	var configJSON, status, direction string
 	err := s.db.QueryRow(`
-		SELECT id, COALESCE(config, '{}')
+		SELECT id, status, direction, COALESCE(config, '{}')
 		FROM channels
-		WHERE id = ? AND type = 'teams' AND direction = 'inbound'`, channelRowID).
-		Scan(&channelRowID, &configJSON)
+		WHERE id = ? AND type = 'teams'`, channelRowID).
+		Scan(&channelRowID, &status, &direction, &configJSON)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("channel %d is not an inbound teams channel", channelRowID)
+			return nil, fmt.Errorf("channel %d is not a teams channel", channelRowID)
 		}
 		return nil, fmt.Errorf("load teams channel %d: %w", channelRowID, err)
 	}
@@ -83,6 +85,8 @@ func (s *TeamsSyncService) loadChannel(ctx context.Context, channelRowID int) (*
 	return &teamsChannelConfig{
 		ChannelRowID: channelRowID,
 		WorkspaceID:  cfg.TeamsWorkspaceID,
+		Status:       status,
+		Direction:    direction,
 		TeamID:       cfg.TeamsTeamID,
 		GraphChannel: cfg.TeamsChannelID,
 		TenantID:     cfg.GraphTenantID,
@@ -295,6 +299,10 @@ func (s *TeamsSyncService) PostComment(ctx context.Context, ticketID, authorID i
 	ch, err := s.loadChannel(ctx, channelRowID)
 	if err != nil {
 		return err
+	}
+	// Mirroring writes into Teams: only an enabled channel that sends may.
+	if ch.Status != "enabled" || (ch.Direction != "outbound" && ch.Direction != "both") {
+		return nil
 	}
 	source, err := s.provider.OpenChannel(ctx, &ch.Config, teams.ChannelRef{
 		TeamID:    ch.TeamID,

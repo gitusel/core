@@ -70,7 +70,7 @@ var channelSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`)
 // A partial update treats an omitted or blank value as "keep the stored
 // ciphertext" so a form that echoes back an unedited secret cannot delete it.
 // JSON null is the explicit way to clear one.
-var channelSecretFields = []string{"smtp_password", "imap_password", "webhook_secret", "email_oauth_client_secret", "graph_client_secret"}
+var channelSecretFields = []string{"smtp_password", "imap_password", "webhook_secret", "email_oauth_client_secret", "graph_client_secret", "teams_webhook_secret"}
 
 func isChannelSecretField(key string) bool {
 	return slices.Contains(channelSecretFields, key)
@@ -239,7 +239,8 @@ func (s *ChannelConfigUpdateService) PrepareEnable(ctx context.Context, actorUse
 		channel.Type == "portal" || channel.Type == "form" ||
 		(channel.Type == "webhook" && channel.Direction == "outbound") ||
 		(channel.Type == "smtp" && channel.Direction == "outbound") ||
-		(channel.Type == "graph" && channel.Direction == "outbound")
+		(channel.Type == "outbound" && channel.Direction == "outbound") ||
+		(channel.Type == "teams" && (channel.Direction == "inbound" || channel.Direction == "both"))
 	if !needsConfig {
 		return "", nil
 	}
@@ -277,12 +278,55 @@ func (s *ChannelConfigUpdateService) PrepareEnable(ctx context.Context, actorUse
 		if err := s.prepareSMTPEnable(&config); err != nil {
 			return "", err
 		}
-	case "graph":
+	case "outbound":
 		if err := s.prepareGraphEnable(&config); err != nil {
+			return "", err
+		}
+	case "teams":
+		if err := s.prepareTeamsEnable(ctx, actorUserID, channel, &config, admin); err != nil {
 			return "", err
 		}
 	}
 	return rawConfig, nil
+}
+
+// prepareTeamsEnable validates an inbound Teams channel before activation: the
+// Graph app credentials the poller needs, the team and channel ids, a target
+// workspace the actor may use, and the webhook secret without which the relay
+// endpoint accepts nothing.
+func (s *ChannelConfigUpdateService) prepareTeamsEnable(ctx context.Context, actorUserID int, channel *models.Channel, config *models.ChannelConfig, admin bool) error {
+	if strings.TrimSpace(config.GraphTenantID) == "" || strings.TrimSpace(config.GraphClientID) == "" ||
+		strings.TrimSpace(config.GraphClientSecret) == "" {
+		return channelConfigInvalid("Teams channel requires the Graph tenant id, client id, and client secret for polling")
+	}
+	if strings.TrimSpace(config.TeamsTeamID) == "" || strings.TrimSpace(config.TeamsChannelID) == "" {
+		return channelConfigInvalid("Teams channel requires a team id and a channel id")
+	}
+	if config.TeamsWorkspaceID <= 0 {
+		return channelConfigInvalid("Teams channel requires a target workspace")
+	}
+	if !admin {
+		canAdmin, err := s.permission.HasWorkspacePermission(actorUserID, config.TeamsWorkspaceID, models.PermissionWorkspaceAdmin)
+		if err != nil {
+			return err
+		}
+		if !canAdmin {
+			return channelConfigForbidden("workspace administration permission is required to connect the Teams target workspace")
+		}
+	}
+	bad, err := s.channels.repo.FindBadWorkspaceIDs([]int{config.TeamsWorkspaceID})
+	if err != nil {
+		return err
+	}
+	if len(bad) > 0 {
+		return channelConfigInvalid("Configured Teams workspace is missing or personal")
+	}
+	// The relay secret only guards the inbound webhook, so it is required only
+	// when the channel receives.
+	if (channel.Direction == "inbound" || channel.Direction == "both") && strings.TrimSpace(config.TeamsWebhookSecret) == "" {
+		return channelConfigInvalid("Teams channel requires a webhook secret")
+	}
+	return nil
 }
 
 // prepareEmailEnable validates an inbound email channel before activation: the
@@ -1050,7 +1094,7 @@ func validateEnabledChannel(channel *models.Channel, config *models.ChannelConfi
 		if err := windshiftsmtp.ValidateTransport(config); err != nil {
 			return channelConfigInvalid(err.Error())
 		}
-	case "graph":
+	case "outbound":
 		return validateGraphEnable(config)
 	}
 	return nil

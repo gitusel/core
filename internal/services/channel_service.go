@@ -20,19 +20,22 @@ import (
 // list to keep schedulers and webhook dispatch from seeing surprise types.
 var (
 	ValidChannelTypes = map[string]bool{
-		"smtp":    true,
-		"webhook": true,
-		"email":   true,
-		"portal":  true,
-		"form":    true,
-		"widget":  true,
-		"imap":    true,
-		"graph":   true,
-		"teams":   true,
+		"smtp":     true,
+		"webhook":  true,
+		"email":    true,
+		"portal":   true,
+		"form":     true,
+		"widget":   true,
+		"imap":     true,
+		"outbound": true,
+		"teams":    true,
 	}
 	ValidChannelDirections = map[string]bool{
 		"inbound":  true,
 		"outbound": true,
+		// both is for a channel that receives and sends on the same integration,
+		// such as a Teams channel that opens tickets and mirrors replies back.
+		"both": true,
 	}
 	ValidChannelStatuses = map[string]bool{
 		"enabled":  true,
@@ -45,15 +48,14 @@ var (
 )
 
 var requiredChannelDirection = map[string]string{
-	"smtp":    "outbound",
-	"webhook": "outbound",
-	"email":   "inbound",
-	"portal":  "inbound",
-	"form":    "inbound",
-	"imap":    "inbound",
-	"widget":  "inbound",
-	"graph":   "outbound",
-	"teams":   "inbound",
+	"smtp":     "outbound",
+	"webhook":  "outbound",
+	"email":    "inbound",
+	"portal":   "inbound",
+	"form":     "inbound",
+	"imap":     "inbound",
+	"widget":   "inbound",
+	"outbound": "outbound",
 }
 
 // ErrInvalidChannelField is returned by Create/Update when a caller supplies
@@ -280,6 +282,7 @@ func (s *ChannelService) Create(ctx context.Context, req ChannelCreateRequest) (
 // ChannelUpdateRequest contains data for updating a channel
 type ChannelUpdateRequest struct {
 	Name        string
+	Direction   string
 	Description string
 	Status      string
 	IsDefault   bool
@@ -294,6 +297,9 @@ func (s *ChannelService) Update(ctx context.Context, id int, req ChannelUpdateRe
 	if req.Name == "" {
 		return nil, fmt.Errorf("%w: name is required", ErrInvalidChannelField)
 	}
+	if req.Direction != "" && !ValidChannelDirections[req.Direction] {
+		return nil, fmt.Errorf("%w: direction %q", ErrInvalidChannelField, req.Direction)
+	}
 	// Check if channel is plugin-managed
 	isPluginManaged, err := s.repo.IsPluginManaged(ctx, id)
 	if err != nil {
@@ -305,6 +311,7 @@ func (s *ChannelService) Update(ctx context.Context, id int, req ChannelUpdateRe
 	channel := &models.Channel{
 		ID:          id,
 		Name:        req.Name,
+		Direction:   req.Direction,
 		Description: req.Description,
 		Status:      req.Status,
 		IsDefault:   req.IsDefault,

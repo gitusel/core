@@ -13,7 +13,7 @@ func (s *ChannelService) checkChannelPolicy(kind, raw string) error {
 	if controls.Allowed(operatorcontrols.GenericMail) && controls.Allowed(operatorcontrols.MailTransport) {
 		return nil
 	}
-	if kind == "graph" {
+	if kind == "outbound" {
 		return controls.Check(operatorcontrols.MailTransport)
 	}
 	if kind == "smtp" {

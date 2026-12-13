@@ -324,7 +324,7 @@ func (h *WebhookHandler) teamsChannelConfig(ctx context.Context, channelID int) 
 	var rawConfig string
 	err := h.db.QueryRow(`
 		SELECT COALESCE(config, '{}') FROM channels
-		WHERE id = ? AND type = 'teams' AND direction = 'inbound'`, channelID).Scan(&rawConfig)
+		WHERE id = ? AND type = 'teams' AND direction IN ('inbound', 'both')`, channelID).Scan(&rawConfig)
 	if err != nil {
 		return nil, err
 	}

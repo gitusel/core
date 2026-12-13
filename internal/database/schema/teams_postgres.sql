@@ -261,5 +261,14 @@ CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
 	FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
 );
 
+-- Teams poll cursor, one row per channel. A Teams channel has no intake, so
+-- the checkpoint cannot live in email_intake_state.
+CREATE TABLE IF NOT EXISTS teams_channel_state (
+	channel_id INTEGER PRIMARY KEY,
+	checkpoint TEXT NOT NULL DEFAULT '',
+	updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
 CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);
