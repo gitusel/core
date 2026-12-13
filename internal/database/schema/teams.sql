@@ -250,12 +250,23 @@ CREATE INDEX IF NOT EXISTS idx_items_team_id ON items(team_id);
 -- carries the credentials and target workspace, and it cascades, so removing
 -- the channel removes its mappings. Declared here because teams.sql is applied
 -- after channels.sql and items.sql, which the foreign keys require.
+--
+-- Graph message ids are unique only within a chat/channel/reply-to-message, so
+-- message_id alone cannot be the key: the thread root is part of it. tenant_id
+-- and group_id come from the channel's own Graph configuration, never from the
+-- sender (a guest posts from another tenant), and channel_graph_id is the
+-- Graph channel id, not the Windshift channel row.
 CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
-	teams_message_id TEXT PRIMARY KEY,
+	tenant_id TEXT NOT NULL DEFAULT '',
+	group_id TEXT NOT NULL DEFAULT '',
+	channel_graph_id TEXT NOT NULL DEFAULT '',
+	root_message_id TEXT NOT NULL DEFAULT '',
+	message_id TEXT NOT NULL,
 	channel_id INTEGER NOT NULL,
 	ticket_id INTEGER NOT NULL,
 	is_root BOOLEAN DEFAULT false,
 	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY (tenant_id, group_id, channel_graph_id, root_message_id, message_id),
 	FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
 	FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
 );

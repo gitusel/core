@@ -56,7 +56,10 @@ type teamsChannelConfig struct {
 	WorkspaceID  int
 	TeamID       string
 	GraphChannel string
-	Config       models.ChannelConfig
+	// TenantID is the directory the channel's app registration belongs to.
+	// It keys thread mappings; it is never taken from a message sender.
+	TenantID string
+	Config   models.ChannelConfig
 }
 
 // loadChannel resolves a Windshift channel row plus its parsed config.
@@ -82,6 +85,7 @@ func (s *TeamsSyncService) loadChannel(ctx context.Context, channelRowID int) (*
 		WorkspaceID:  cfg.TeamsWorkspaceID,
 		TeamID:       cfg.TeamsTeamID,
 		GraphChannel: cfg.TeamsChannelID,
+		TenantID:     cfg.GraphTenantID,
 		Config:       cfg,
 	}, nil
 }
@@ -99,18 +103,19 @@ func (s *TeamsSyncService) ProcessMessage(ctx context.Context, channelRowID int,
 	if teams.IsOwnTag(msg.BodyHTML) {
 		return nil
 	}
-	if _, exists, err := s.repo.GetTicketID(msg.Ref); err != nil {
-		return err
-	} else if exists {
-		return nil
-	}
-
 	ch, err := s.loadChannel(ctx, channelRowID)
 	if err != nil {
 		return err
 	}
 	if ch.WorkspaceID == 0 {
 		return fmt.Errorf("teams channel %d has no target workspace", channelRowID)
+	}
+	thread := ch.thread(msg)
+
+	if _, exists, err := s.repo.GetTicketID(thread); err != nil {
+		return err
+	} else if exists {
+		return nil
 	}
 
 	var ticketID int
@@ -123,7 +128,7 @@ func (s *TeamsSyncService) ProcessMessage(ctx context.Context, channelRowID int,
 		}
 		isRoot = true
 	} else {
-		parentID, exists, err := s.repo.GetTicketID(msg.ReplyToID)
+		parentID, exists, err := s.repo.GetTicketID(ch.threadFor(msg.ReplyToID, msg.ReplyToID))
 		if err != nil {
 			return err
 		}
@@ -145,7 +150,28 @@ func (s *TeamsSyncService) ProcessMessage(ctx context.Context, channelRowID int,
 		}
 	}
 
-	return s.repo.MapMessageToTicket(msg.Ref, ch.ChannelRowID, ticketID, isRoot)
+	return s.repo.MapMessageToTicket(thread, ch.ChannelRowID, ticketID, isRoot)
+}
+
+// thread coordinates one message for the mapping key. A root message is its
+// own thread root; a reply belongs to the thread its ReplyToID names.
+func (c *teamsChannelConfig) thread(msg teams.Message) repository.TeamsThread {
+	root := msg.ReplyToID
+	if root == "" {
+		root = msg.Ref
+	}
+	return c.threadFor(root, msg.Ref)
+}
+
+// threadFor builds the key for one message id inside an existing thread root.
+func (c *teamsChannelConfig) threadFor(root, messageID string) repository.TeamsThread {
+	return repository.TeamsThread{
+		TenantID:       c.TenantID,
+		GroupID:        c.TeamID,
+		ChannelGraphID: c.GraphChannel,
+		RootMessageID:  root,
+		MessageID:      messageID,
+	}
 }
 
 // createTicket opens a ticket through the shared creation service so Teams

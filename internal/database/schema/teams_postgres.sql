@@ -247,11 +247,16 @@ CREATE INDEX IF NOT EXISTS idx_items_team_id ON items(team_id);
 -- Teams message -> ticket mapping. See teams.sql for the rationale; the
 -- PostgreSQL copy differs only in timestamp types.
 CREATE TABLE IF NOT EXISTS teams_ticket_mapping (
-	teams_message_id TEXT PRIMARY KEY,
+	tenant_id TEXT NOT NULL DEFAULT '',
+	group_id TEXT NOT NULL DEFAULT '',
+	channel_graph_id TEXT NOT NULL DEFAULT '',
+	root_message_id TEXT NOT NULL DEFAULT '',
+	message_id TEXT NOT NULL,
 	channel_id INTEGER NOT NULL,
 	ticket_id INTEGER NOT NULL,
 	is_root BOOLEAN DEFAULT false,
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY (tenant_id, group_id, channel_graph_id, root_message_id, message_id),
 	FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
 	FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
 );

@@ -5030,6 +5030,55 @@ END $$;
 		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
 		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);`,
 	},
+	{
+		Version:       "20261214_teams_thread_mapping_key",
+		Name:          "Key Teams message mappings by thread, not bare message id",
+		CheckSQLite:   sqliteColumnCheck("teams_ticket_mapping", "root_message_id"),
+		CheckPostgres: pgColumnCheck("teams_ticket_mapping", "root_message_id"),
+		SQLite: `CREATE TABLE teams_ticket_mapping_v2 (
+			tenant_id TEXT NOT NULL DEFAULT '',
+			group_id TEXT NOT NULL DEFAULT '',
+			channel_graph_id TEXT NOT NULL DEFAULT '',
+			root_message_id TEXT NOT NULL DEFAULT '',
+			message_id TEXT NOT NULL,
+			channel_id INTEGER NOT NULL,
+			ticket_id INTEGER NOT NULL,
+			is_root BOOLEAN DEFAULT false,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (tenant_id, group_id, channel_graph_id, root_message_id, message_id),
+			FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+			FOREIGN KEY (ticket_id) REFERENCES items(id) ON DELETE CASCADE
+		);
+		INSERT INTO teams_ticket_mapping_v2
+			(tenant_id, group_id, channel_graph_id, root_message_id, message_id, channel_id, ticket_id, is_root, created_at)
+		SELECT
+			COALESCE((SELECT json_extract(c.config, '$.graph_tenant_id') FROM channels c WHERE c.id = m.channel_id), ''),
+			COALESCE((SELECT json_extract(c.config, '$.teams_team_id') FROM channels c WHERE c.id = m.channel_id), ''),
+			COALESCE((SELECT json_extract(c.config, '$.teams_channel_id') FROM channels c WHERE c.id = m.channel_id), ''),
+			COALESCE((SELECT r.teams_message_id FROM teams_ticket_mapping r
+				WHERE r.channel_id = m.channel_id AND r.ticket_id = m.ticket_id AND r.is_root = true LIMIT 1), m.teams_message_id),
+			m.teams_message_id, m.channel_id, m.ticket_id, m.is_root, m.created_at
+		FROM teams_ticket_mapping m;
+		DROP TABLE teams_ticket_mapping;
+		ALTER TABLE teams_ticket_mapping_v2 RENAME TO teams_ticket_mapping;
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_ticket_id ON teams_ticket_mapping(ticket_id);
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_channel_id ON teams_ticket_mapping(channel_id);
+		CREATE INDEX IF NOT EXISTS idx_teams_ticket_mapping_thread ON teams_ticket_mapping(tenant_id, group_id, channel_graph_id, root_message_id);`,
+		Postgres: `ALTER TABLE teams_ticket_mapping ADD COLUMN IF NOT EXISTS tenant_id TEXT NOT NULL DEFAULT '';
+		ALTER TABLE teams_ticket_mapping ADD COLUMN IF NOT EXISTS group_id TEXT NOT NULL DEFAULT '';
+		ALTER TABLE teams_ticket_mapping ADD COLUMN IF NOT EXISTS channel_graph_id TEXT NOT NULL DEFAULT '';
+		ALTER TABLE teams_ticket_mapping ADD COLUMN IF NOT EXISTS root_message_id TEXT NOT NULL DEFAULT '';
+		UPDATE teams_ticket_mapping m SET
+			tenant_id = COALESCE((SELECT c.config::jsonb ->> 'graph_tenant_id' FROM channels c WHERE c.id = m.channel_id), ''),
+			group_id = COALESCE((SELECT c.config::jsonb ->> 'teams_team_id' FROM channels c WHERE c.id = m.channel_id), ''),
+			channel_graph_id = COALESCE((SELECT c.config::jsonb ->> 'teams_channel_id' FROM channels c WHERE c.id = m.channel_id), ''),
+			root_message_id = COALESCE((SELECT r.teams_message_id FROM teams_ticket_mapping r
+				WHERE r.channel_id = m.channel_id AND r.ticket_id = m.ticket_id AND r.is_root = true LIMIT 1), m.teams_message_id)
+		WHERE m.root_message_id = '';
+		ALTER TABLE teams_ticket_mapping RENAME COLUMN teams_message_id TO message_id;
+		ALTER TABLE teams_ticket_mapping DROP CONSTRAINT teams_ticket_mapping_pkey;
+		ALTER TABLE teams_ticket_mapping ADD PRIMARY KEY (tenant_id, group_id, channel_graph_id, root_message_id, message_id);`,
+	},
 }
 
 const userItemActivityRecencyIndexes = `
