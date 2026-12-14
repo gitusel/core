@@ -392,7 +392,7 @@ export default {
     teamsDirectionInbound: 'Inbound: Teams messages open tickets',
     teamsDirectionOutbound: 'Outbound: ticket comments are mirrored into Teams',
     teamsDirectionBoth: 'Both',
-    teamsDirectionHelp: 'Inbound requires the webhook secret. Outbound requires nothing extra; it posts replies into the thread.',
+    teamsDirectionHelp: 'Inbound requires the webhook secret. Outbound posts replies into the thread and requires the Teams app permission ChannelMessage.Send (delegated) or the RSC ChannelMessage.Send.Group granted by installing the app in the team.',
     teamsWorkspaceRequired: 'A target workspace is required',
     teamsWebhookSecretRequired: 'A webhook secret is required',
     enableTeams: 'Enable Teams channel',
