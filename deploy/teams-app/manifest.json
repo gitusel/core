@@ -1,0 +1,47 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "7b3f2c1e-5a8d-4e6b-9c2f-1d4a8b6e3f57",
+  "developer": {
+    "name": "Windshift",
+    "websiteUrl": "https://github.com/gitusel/core",
+    "privacyUrl": "https://github.com/gitusel/core",
+    "termsOfUseUrl": "https://github.com/gitusel/core"
+  },
+  "name": {
+    "short": "Windshift",
+    "full": "Windshift Teams sync"
+  },
+  "description": {
+    "short": "Mirror Teams channel threads into Windshift tickets.",
+    "full": "Reads channel messages in the teams where it is installed and posts Windshift ticket comments back into the originating thread."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#1F6FEB",
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "ChannelMessage.Read.Group",
+          "type": "Application"
+        },
+        {
+          "name": "ChannelMessage.Send.Group",
+          "type": "Application"
+        },
+        {
+          "name": "TeamSettings.Read.Group",
+          "type": "Application"
+        }
+      ]
+    }
+  },
+  "webApplicationInfo": {
+    "id": "a3d7192c-08a5-4a4d-85e0-a6861f8e365f",
+    "resource": "https://graph.microsoft.com"
+  }
+}
