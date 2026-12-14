@@ -8,8 +8,11 @@ import (
 )
 
 const (
-	commentSyncQueueSize   = 256
-	commentSyncConcurrency = 4
+	commentSyncQueueSize = 256
+	// commentSyncConcurrency bounds simultaneous remote mirrors. Teams posts
+	// from several users in one issue are independent HTTP calls, so a larger
+	// pool keeps them near-immediate instead of serialized behind four slots.
+	commentSyncConcurrency = 16
 	commentSyncTimeout     = 30 * time.Second
 )
 
