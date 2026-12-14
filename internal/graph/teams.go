@@ -115,8 +115,9 @@ func (t *TeamsSource) Fetch(ctx context.Context, checkpoint string, batch int) (
 		if err != nil {
 			return teams.Batch{}, fmt.Errorf("graph teams: checkpoint %q is not an RFC 3339 time: %w", checkpoint, err)
 		}
-		// The cutoff is exclusive: a message exactly at it was already seen.
-		since = parsed.Add(time.Nanosecond)
+		// Comparisons are strict After, so a message exactly at the cutoff is
+		// already excluded; shifting the cutoff would drop cutoff+1ns.
+		since = parsed
 	}
 
 	firstRun := checkpoint == ""
@@ -206,8 +207,15 @@ func (t *TeamsSource) Fetch(ctx context.Context, checkpoint string, batch int) (
 		next = time.Now().UTC().Format(time.RFC3339Nano)
 	}
 	// Roots arrive newest-first; the consumer needs conversation order.
+	// Compare parsed times: as strings, "10:00:00Z" sorts before
+	// "10:00:00.395Z", which would put a reply ahead of its root.
 	sort.SliceStable(messages, func(i, j int) bool {
-		return messages[i].CreatedAt < messages[j].CreatedAt
+		a, aok := teamsTime(messages[i].CreatedAt)
+		b, bok := teamsTime(messages[j].CreatedAt)
+		if !aok || !bok {
+			return messages[i].CreatedAt < messages[j].CreatedAt
+		}
+		return a.Before(b)
 	})
 	return teams.Batch{Messages: messages, Checkpoint: next}, nil
 }
