@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -114,7 +115,8 @@ func (t *TeamsSource) Fetch(ctx context.Context, checkpoint string, batch int) (
 		if err != nil {
 			return teams.Batch{}, fmt.Errorf("graph teams: checkpoint %q is not an RFC 3339 time: %w", checkpoint, err)
 		}
-		since = parsed
+		// The cutoff is exclusive: a message exactly at it was already seen.
+		since = parsed.Add(time.Nanosecond)
 	}
 
 	firstRun := checkpoint == ""
@@ -203,6 +205,10 @@ func (t *TeamsSource) Fetch(ctx context.Context, checkpoint string, batch int) (
 		// first run that would import whatever arrived meanwhile as history.
 		next = time.Now().UTC().Format(time.RFC3339Nano)
 	}
+	// Roots arrive newest-first; the consumer needs conversation order.
+	sort.SliceStable(messages, func(i, j int) bool {
+		return messages[i].CreatedAt < messages[j].CreatedAt
+	})
 	return teams.Batch{Messages: messages, Checkpoint: next}, nil
 }
 
