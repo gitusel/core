@@ -22,8 +22,13 @@
       token_url: '',
       direction: 'both',
       enabled: false
-    })
+    }),
+    workspaces = []
   } = $props();
+
+  let workspaceOptions = $derived(
+    workspaces.map((w) => ({ value: String(w.id), label: w.name }))
+  );
 
   export function getConfig() {
     return {
@@ -125,13 +130,15 @@
         dataTestid="teams-channel-id"
         bind:value={formData.channel_graph_id}
       />
-      <TextField
+      <SelectField
         label={t('channel.teamsWorkspaceId')}
         required
         labelColor="default"
-        type="number"
-        dataTestid="teams-workspace-id"
-        bind:value={formData.workspace_id}
+        id="teams-workspace-id"
+        placeholder={t('channel.selectWorkspace')}
+        options={workspaceOptions}
+        value={formData.workspace_id ? String(formData.workspace_id) : ''}
+        onchange={(value) => { formData.workspace_id = Number(value) || 0; }}
       />
       <TextField
         label={t('channel.teamsInitialStatusId')}

@@ -176,6 +176,7 @@ export default {
     allItems: 'Wszystkie elementy (cała instancja)',
     specificWorkspaces: 'Konkretne przestrzenie robocze',
     selectWorkspaces: 'Wybierz przestrzenie robocze...',
+    selectWorkspace: 'Wybierz obszar roboczy...',
     specificCollections: 'Konkretne kolekcje',
     selectCollections: 'Wybierz kolekcje...',
     automaticTriggers: 'Automatyczne wyzwalacze',
@@ -232,7 +233,6 @@ export default {
     itemCreation: 'Tworzenie elementów',
     targetWorkspace: 'Docelowa przestrzeń robocza',
     targetWorkspaceRequired: 'Docelowa przestrzeń robocza jest wymagana',
-    selectWorkspace: 'Wybierz przestrzeń roboczą...',
     itemType: 'Typ elementu',
     itemTypeRequired: 'Typ elementu jest wymagany',
     selectItemType: 'Wybierz typ elementu...',
@@ -479,10 +479,10 @@ export default {
   },
 
   portal: {
+    selectWorkspace: 'Wybierz przestrzeń roboczą',
     title: 'Portal',
     subtitle: 'Ustawienia portalu klienta',
     portalTitle: 'Tytuł portalu',
-    selectWorkspace: 'Wybierz przestrzeń roboczą',
     workspaceFieldResolution: 'Rozstrzyganie pól przestrzeni roboczej',
     bindingLocked: 'Ustalane po utworzeniu. Usuń i utwórz ponownie typ zgłoszenia, aby to zmienić.',
 

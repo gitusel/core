@@ -323,6 +323,8 @@
           direction: channel.direction || 'both',
           enabled: channel.status === 'enabled'
         };
+        // The workspace picker needs the list even when Teams is opened first.
+        loadWorkspaces();
       } else if (channel.type === 'form') {
         formChannelFormData = {
           slug: config.form_slug || '',
@@ -742,6 +744,7 @@
               bind:this={teamsConfigRef}
               channelId={channel.id}
               bind:formData={teamsFormData}
+              {workspaces}
             />
           {:else if channel.type === 'form'}
             <ChannelFormConfig

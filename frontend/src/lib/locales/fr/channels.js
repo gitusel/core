@@ -172,6 +172,7 @@ export default {
     allItems: 'Tous les éléments (à l’échelle de l’instance)',
     specificWorkspaces: 'Espaces de travail spécifiques',
     selectWorkspaces: 'Sélectionner des espaces de travail…',
+    selectWorkspace: 'Sélectionner un espace de travail...',
     specificCollections: 'Collections spécifiques',
     selectCollections: 'Sélectionner des collections…',
     automaticTriggers: 'Déclencheurs automatiques',
@@ -228,7 +229,6 @@ export default {
     itemCreation: 'Création d’élément',
     targetWorkspace: 'Espace de travail cible',
     targetWorkspaceRequired: 'L’espace de travail cible est requis',
-    selectWorkspace: 'Sélectionner un espace de travail…',
     itemType: 'Type d’élément',
     itemTypeRequired: 'Le type d’élément est requis',
     selectItemType: 'Sélectionner un type d’élément…',
@@ -390,10 +390,10 @@ export default {
   },
 
   portal: {
+    selectWorkspace: 'Sélectionner un espace de travail',
     title: 'Portail',
     subtitle: 'Paramètres du portail client',
     portalTitle: 'Titre du portail',
-    selectWorkspace: 'Sélectionner un espace de travail',
     workspaceFieldResolution: 'Résolution des champs de l’espace de travail',
     bindingLocked: 'Fixe après la création. Supprimez et recréez le type de demande pour le modifier.',
 
